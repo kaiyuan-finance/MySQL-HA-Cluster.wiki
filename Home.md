@@ -3,7 +3,7 @@ Welcome to the MySQL-HA-Cluster wiki!
 本MySQL HA架构包含三部分：
 1. MySQL主从集群
 2. ProxySQL中间件
-3. MHA高可用
+3. MHA高可用切换脚本
 
 MySQL版本采用了5.7， 由于MHA的高可用切换方式有可能造成事务丢失，启用mysql5.7的增强半同步可进一步降低丢数的概率。
 
@@ -38,4 +38,22 @@ bash auto_install.sh pink
 `stop.sh` 是停止MHA Manager的便捷脚本  
 `switch_online.sh` 是MHA Manager在线切换的便捷脚本  
 `proxysql_failover.sh` 是MHA Manager在完成切换后，通知ProxySQL的脚本。你需要修改里面的相关信息。  
+1. 修改master在ProxySQL中所属的hostgroup
+   ```
+    master_hg=0
+   ```
+   这个值务必确保正确，因为ProxySQL可以管理多套MySQL主从集群。这个变量配置错误将无法完成切换，而且还可能造成意想不到后果。
+2. 修改ProxySQL的IP地址
+   ```
+   proxysql_hosts=("172.0.1.0" "172.0.1.0")
+   ```
+   这是一个shell数组，如果有多个proxysql需要全部写在里面。
+3. 修改连接ProxySQL的账号、密码
+   ```
+   #credentials to login proxysql's admin interface
 
+   admin_user=dba
+   admin_password=dbacom
+   ```
+   脚本需要连接ProxySQL修改相关主机组的信息。因此需要在ProxySQL中配置账号和密码。  
+   本来ProxySQL内置了read_only监控，我们可以依赖这一监控来识别后端mysql的主从角色变化。但这个特性有个巨大的风险，如果一台slave其read_only没有正确设置为ON， 则会造成该从库发送写操作，这是很严重的。因此我们禁用了这一特性。我们也对这一特性进行了改进，详见[pull request 2019](https://github.com/sysown/proxysql/pull/2019). 
